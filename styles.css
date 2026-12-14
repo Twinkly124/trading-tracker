@@ -103,6 +103,45 @@ textarea {
   color: var(--text-secondary);
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.backup-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 6px;
+}
+
+.backup-btn {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.backup-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
 .month-nav {
   position: relative;
   display: flex;
@@ -1270,6 +1309,31 @@ textarea {
   display: none !important;
 }
 
+.toast-message {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 80;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.toast-message.is-error {
+  border-color: var(--loss-border);
+  color: var(--loss-text);
+}
+
+.toast-message.is-success {
+  border-color: var(--profit-border);
+  color: var(--profit-text);
+}
+
 @media (max-width: 780px) {
   .app-shell {
     padding: 18px 12px 28px;
@@ -1333,5 +1397,12 @@ textarea {
 
   .equity-chart-wrap {
     height: 210px;
+  }
+
+  .toast-message {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    text-align: center;
   }
 }

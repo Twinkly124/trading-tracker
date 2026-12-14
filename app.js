@@ -119,9 +119,15 @@
     equityEmpty: document.getElementById('equity-empty'),
     equityPeak: document.getElementById('equity-peak'),
     equityDrawdown: document.getElementById('equity-drawdown'),
+
+    exportBtn: document.getElementById('export-btn'),
+    importBtn: document.getElementById('import-btn'),
+    importFileInput: document.getElementById('import-file-input'),
+    toastMessage: document.getElementById('toast-message'),
   };
 
   let equityChartInstance = null;
+  let toastTimer = null;
 
   function createId() {
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1252,6 +1258,104 @@
     equityChartInstance.$equityMeta = series.metaPoints;
   }
 
+  function showToast(message, type = 'success') {
+    if (!els.toastMessage) return;
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+    }
+    els.toastMessage.textContent = message;
+    els.toastMessage.classList.remove('hidden', 'is-success', 'is-error');
+    els.toastMessage.classList.add(type === 'error' ? 'is-error' : 'is-success');
+
+    toastTimer = setTimeout(() => {
+      els.toastMessage.classList.add('hidden');
+      toastTimer = null;
+    }, 2800);
+  }
+
+  function exportBackup() {
+    const todayKey = toDateKey(
+      state.today.getFullYear(),
+      state.today.getMonth(),
+      state.today.getDate()
+    );
+    const payload = {
+      app: 'pnl-calendar',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      inputMode: state.entryMode,
+      entries: state.entries,
+    };
+
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `pnl-calendar-backup-${todayKey}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    const daysCount = Object.keys(state.entries).length;
+    showToast(`Конфиг выгружен (${daysCount} дн.)`);
+  }
+
+  function importBackupFromText(rawText) {
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      showToast('Не удалось прочитать JSON-файл', 'error');
+      return false;
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      showToast('Неверный формат файла бэкапа', 'error');
+      return false;
+    }
+
+    const rawEntries =
+      parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : parsed;
+
+    const importedEntries = {};
+    for (const [dateKey, entry] of Object.entries(rawEntries)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+      const clean = normalizeEntry(entry);
+      if (clean) {
+        importedEntries[dateKey] = clean;
+      }
+    }
+
+    const importedDays = Object.keys(importedEntries).length;
+    if (importedDays === 0 && !parsed.entries) {
+      showToast('В файле не найдены записи календаря', 'error');
+      return false;
+    }
+
+    const hasExisting = Object.keys(state.entries).length > 0;
+    if (
+      hasExisting &&
+      typeof window !== 'undefined' &&
+      typeof window.confirm === 'function' &&
+      !window.confirm('Текущие записи календаря будут заменены данными из файла. Продолжить?')
+    ) {
+      return false;
+    }
+
+    state.entries = importedEntries;
+    saveEntries();
+
+    if (parsed.inputMode === 'pnl' || parsed.inputMode === 'ticker') {
+      setEntryMode(parsed.inputMode, { persist: true, focus: false });
+    }
+
+    renderAll();
+    showToast(`Импортировано торговых дней: ${importedDays}`);
+    return true;
+  }
+
   function renderAll() {
     renderSummary();
     renderCalendar();
@@ -1263,6 +1367,21 @@
   els.nextMonthBtn.addEventListener('click', () => shiftMonth(1));
   els.todayBtn.addEventListener('click', goToToday);
   els.monthLabelBtn.addEventListener('click', toggleMiniCalendar);
+
+  els.exportBtn.addEventListener('click', exportBackup);
+  els.importBtn.addEventListener('click', () => els.importFileInput.click());
+  els.importFileInput.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importBackupFromText(text);
+    } catch {
+      showToast('Ошибка при чтении файла', 'error');
+    } finally {
+      event.target.value = '';
+    }
+  });
 
   els.miniPrevBtn.addEventListener('click', () => {
     if (state.miniCalMode === 'days') {
