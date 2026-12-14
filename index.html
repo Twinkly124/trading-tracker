@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PnL Календарь трейдера</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
@@ -90,6 +90,16 @@
         </div>
       </nav>
 
+        <div class="deposit-controls" aria-label="Стартовый депозит и формат отображения">
+          <button id="deposit-btn" class="backup-btn deposit-btn" type="button" title="Указать стартовый депозит">
+            <span id="deposit-btn-label">Депозит: —</span>
+          </button>
+          <div class="unit-toggle" role="group" aria-label="Единица отображения PnL">
+            <button id="unit-usd-btn" class="unit-btn active" type="button" data-unit="usd">$</button>
+            <button id="unit-pct-btn" class="unit-btn" type="button" data-unit="percent" title="Отображать в % к депозиту">%</button>
+          </div>
+        </div>
+
         <div class="backup-controls" aria-label="Резервное копирование">
           <button id="export-btn" class="backup-btn" type="button" title="Выгрузить все сделки в JSON">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -110,6 +120,20 @@
       </div>
     </header>
 
+    <nav class="view-tabs" role="tablist" aria-label="Разделы дневника">
+      <button id="tab-calendar-btn" class="view-tab-btn active" type="button" role="tab" aria-selected="true" data-view="calendar">
+        Календарь
+      </button>
+      <button id="tab-trades-btn" class="view-tab-btn" type="button" role="tab" aria-selected="false" data-view="trades">
+        <span>Все сделки</span>
+        <span id="tab-trades-count" class="view-tab-badge">0</span>
+      </button>
+      <button id="tab-analytics-btn" class="view-tab-btn" type="button" role="tab" aria-selected="false" data-view="analytics">
+        Аналитика
+      </button>
+    </nav>
+
+    <div id="view-calendar" class="view-section">
     <section class="summary-grid" aria-label="Итоги за месяц">
       <article class="summary-card">
         <span class="summary-label">Общий PnL</span>
@@ -149,16 +173,23 @@
       <div class="equity-header">
         <div>
           <h2 class="equity-title">Кривая доходности (Equity Curve)</h2>
-          <p class="equity-subtitle">Кумулятивный PnL по торговым дням за выбранный месяц</p>
+          <p id="equity-subtitle" class="equity-subtitle">Кумулятивный PnL по торговым дням за выбранный месяц</p>
         </div>
-        <div class="equity-meta">
-          <div class="equity-stat">
-            <span class="equity-stat-label">Пик</span>
-            <strong id="equity-peak" class="equity-stat-value">$0</strong>
+        <div class="equity-header-right">
+          <div class="period-pills" role="group" aria-label="Период графика">
+            <button type="button" class="period-pill active" data-equity-period="month">Месяц</button>
+            <button type="button" class="period-pill" data-equity-period="year">Год</button>
+            <button type="button" class="period-pill" data-equity-period="all">Всё время</button>
           </div>
-          <div class="equity-stat">
-            <span class="equity-stat-label">Макс. просадка</span>
-            <strong id="equity-drawdown" class="equity-stat-value">$0</strong>
+          <div class="equity-meta">
+            <div class="equity-stat">
+              <span class="equity-stat-label">Пик</span>
+              <strong id="equity-peak" class="equity-stat-value">$0</strong>
+            </div>
+            <div class="equity-stat">
+              <span class="equity-stat-label">Макс. просадка</span>
+              <strong id="equity-drawdown" class="equity-stat-value">$0</strong>
+            </div>
           </div>
         </div>
       </div>
@@ -166,8 +197,139 @@
       <div class="equity-chart-wrap">
         <canvas id="equity-chart" aria-label="Линейный график кумулятивного PnL"></canvas>
         <div id="equity-empty" class="equity-empty hidden">
-          Добавьте сделки в этом месяце, чтобы построить график Equity Curve
+          Добавьте сделки в этом периоде, чтобы построить график Equity Curve
         </div>
+      </div>
+    </section>
+    </div>
+
+    <section id="view-trades" class="view-section hidden" aria-label="Журнал всех сделок">
+      <div class="trades-toolbar">
+        <div class="trades-search-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+            <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input
+            id="trades-search-input"
+            type="search"
+            placeholder="Поиск по тикеру или заметке..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="trades-filters">
+          <select id="trades-period-filter" aria-label="Период сделок">
+            <option value="all">За всё время</option>
+            <option value="month">Выбранный месяц</option>
+          </select>
+
+          <select id="trades-dir-filter" aria-label="Тип или направление">
+            <option value="all">Все типы</option>
+            <option value="long">Long</option>
+            <option value="short">Short</option>
+            <option value="pnl">Только PnL</option>
+          </select>
+
+          <select id="trades-result-filter" aria-label="Результат сделки">
+            <option value="all">Все результаты</option>
+            <option value="profit">Прибыльные</option>
+            <option value="loss">Убыточные</option>
+          </select>
+
+          <button id="trades-reset-filters-btn" class="btn btn-ghost trades-reset-btn hidden" type="button">
+            Сбросить
+          </button>
+        </div>
+      </div>
+
+      <div class="trades-summary-bar">
+        <div class="trades-summary-item">
+          <span>Найдено сделок:</span>
+          <strong id="trades-filtered-count">0</strong>
+        </div>
+        <div class="trades-summary-item">
+          <span>Суммарный PnL:</span>
+          <strong id="trades-filtered-pnl" class="neutral">$0</strong>
+        </div>
+        <div class="trades-summary-item">
+          <span>Winrate:</span>
+          <strong id="trades-filtered-winrate">0%</strong>
+        </div>
+      </div>
+
+      <div class="trades-table-panel">
+        <div id="all-trades-list" class="all-trades-list"></div>
+      </div>
+    </section>
+
+    <section id="view-analytics" class="view-section hidden" aria-label="Продвинутая аналитика">
+      <div class="analytics-header">
+        <div>
+          <h2 class="analytics-title">Продвинутая аналитика</h2>
+          <p id="analytics-subtitle" class="analytics-subtitle">Подробные показатели эффективности торговли</p>
+        </div>
+        <div class="period-pills" role="group" aria-label="Период аналитики">
+          <button type="button" class="period-pill active" data-analytics-period="month">Выбранный месяц</button>
+          <button type="button" class="period-pill" data-analytics-period="year">Год</button>
+          <button type="button" class="period-pill" data-analytics-period="all">Всё время</button>
+        </div>
+      </div>
+
+      <div class="analytics-kpi-grid">
+        <article class="summary-card">
+          <span class="summary-label">Чистый PnL</span>
+          <strong id="an-net-pnl" class="summary-value neutral">$0</strong>
+          <span id="an-net-pnl-sub" class="summary-sub">Нет сделок за период</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Текущий баланс</span>
+          <strong id="an-balance" class="summary-value neutral">—</strong>
+          <span id="an-balance-sub" class="summary-sub">Укажите стартовый депозит</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Profit Factor</span>
+          <strong id="an-profit-factor" class="summary-value">0.00</strong>
+          <span id="an-pf-sub" class="summary-sub">Прибыль / Убыток</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Winrate</span>
+          <strong id="an-winrate" class="summary-value">0%</strong>
+          <span id="an-winrate-sub" class="summary-sub">По дням и записям</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Средний плюс / минус</span>
+          <strong id="an-avg-win-loss" class="summary-value summary-value-sm">$0 / $0</strong>
+          <span id="an-avg-sub" class="summary-sub">На одну прибыльную / убыточную запись</span>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Лучший / худший день</span>
+          <strong id="an-best-worst" class="summary-value summary-value-sm">— / —</strong>
+          <span id="an-best-worst-sub" class="summary-sub">За выбранный период</span>
+        </article>
+      </div>
+
+      <div class="analytics-panels">
+        <article class="analytics-card">
+          <div class="analytics-card-head">
+            <h3>Long vs Short</h3>
+            <span id="an-ls-total" class="deals-count-badge">0</span>
+          </div>
+          <div id="an-long-short-body" class="an-long-short-body"></div>
+        </article>
+
+        <article class="analytics-card">
+          <div class="analytics-card-head">
+            <h3>Разбор по тикерам</h3>
+            <span id="an-tickers-count" class="deals-count-badge">0</span>
+          </div>
+          <div id="an-tickers-body" class="an-tickers-body"></div>
+        </article>
       </div>
     </section>
   </div>
@@ -209,8 +371,8 @@
             </button>
           </div>
 
-          <div id="ticker-fields-row" class="deal-form-row">
-            <div class="field-group">
+          <div class="deal-form-row">
+            <div id="ticker-field-group" class="field-group">
               <label for="ticker-input">Тикер</label>
               <input
                 id="ticker-input"
@@ -220,6 +382,19 @@
                 placeholder="BTCUSDT, AAPL..."
                 autocomplete="off"
                 required
+              />
+            </div>
+
+            <div id="pnl-trades-group" class="field-group hidden">
+              <label for="trades-count-input">Количество сделок</label>
+              <input
+                id="trades-count-input"
+                name="tradesCount"
+                type="number"
+                min="1"
+                step="1"
+                inputmode="numeric"
+                value="1"
               />
             </div>
 
@@ -252,19 +427,6 @@
                 required
               />
             </div>
-          </div>
-
-          <div id="pnl-trades-group" class="field-group hidden">
-            <label for="trades-count-input">Количество сделок</label>
-            <input
-              id="trades-count-input"
-              name="tradesCount"
-              type="number"
-              min="1"
-              step="1"
-              inputmode="numeric"
-              value="1"
-            />
           </div>
 
           <div class="field-group">
@@ -303,9 +465,149 @@
     </div>
   </div>
 
+  <div id="deposit-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deposit-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">Управление капиталом</span>
+          <h2 id="deposit-modal-title">Стартовый депозит</h2>
+        </div>
+        <button id="deposit-close-btn" class="icon-btn" type="button" aria-label="Закрыть окно">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="deposit-form" class="deal-form">
+        <div class="field-group">
+          <label for="deposit-input">Размер депозита ($)</label>
+          <div class="input-with-prefix">
+            <span class="input-prefix">$</span>
+            <input
+              id="deposit-input"
+              name="deposit"
+              type="text"
+              inputmode="decimal"
+              placeholder="Например: 1000 или 5000"
+              autocomplete="off"
+            />
+          </div>
+          <span class="field-hint">Используется для расчёта % доходности и кривой роста баланса. Оставьте пустым или 0, чтобы скрыть.</span>
+        </div>
+
+        <div class="modal-actions">
+          <button id="deposit-clear-btn" class="btn btn-danger hidden" type="button">Сбросить</button>
+          <div class="modal-actions-right">
+            <button id="deposit-cancel-btn" class="btn btn-ghost" type="button">Отмена</button>
+            <button id="deposit-save-btn" class="btn btn-primary" type="submit">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trade-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trade-modal-title">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <div>
+          <span id="trade-modal-kicker" class="modal-kicker">Сделка · 14 декабря 2026</span>
+          <h2 id="trade-modal-title">BTCUSDT · Long</h2>
+        </div>
+        <button id="trade-modal-close-btn" class="icon-btn" type="button" aria-label="Закрыть окно">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="trade-modal-form" class="deal-form">
+        <div class="deal-form-row">
+          <div id="tm-ticker-group" class="field-group">
+            <label for="tm-ticker-input">Тикер</label>
+            <input
+              id="tm-ticker-input"
+              name="ticker"
+              type="text"
+              maxlength="24"
+              placeholder="BTCUSDT, AAPL..."
+              autocomplete="off"
+              required
+            />
+          </div>
+
+          <div id="tm-trades-group" class="field-group hidden">
+            <label for="tm-trades-input">Количество сделок</label>
+            <input
+              id="tm-trades-input"
+              name="tradesCount"
+              type="number"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              value="1"
+            />
+          </div>
+
+          <div class="field-group">
+            <span class="field-caption">Направление</span>
+            <div class="direction-toggle" role="group" aria-label="Направление сделки">
+              <button id="tm-dir-long-btn" class="dir-btn long active" type="button" data-direction="long">Long</button>
+              <button id="tm-dir-short-btn" class="dir-btn short" type="button" data-direction="short">Short</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <label for="tm-pnl-input">Прибыль / убыток ($)</label>
+            <div class="sign-pills" role="group" aria-label="Знак результата">
+              <button type="button" id="tm-sign-plus-btn" class="sign-pill profit">+ Профит</button>
+              <button type="button" id="tm-sign-minus-btn" class="sign-pill loss">− Убыток</button>
+            </div>
+          </div>
+          <div class="input-with-prefix">
+            <span class="input-prefix">$</span>
+            <input
+              id="tm-pnl-input"
+              name="pnl"
+              type="text"
+              inputmode="decimal"
+              placeholder="Например: 250 или -120"
+              autocomplete="off"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="tm-note-input">Заметка к сделке</label>
+          <textarea
+            id="tm-note-input"
+            name="note"
+            rows="3"
+            maxlength="240"
+            placeholder="Сетап, точка входа или комментарий..."
+          ></textarea>
+        </div>
+
+        <div class="modal-actions trade-modal-actions">
+          <div class="trade-modal-actions-left">
+            <button id="tm-delete-btn" class="btn btn-danger" type="button">Удалить</button>
+            <button id="tm-open-day-btn" class="btn btn-ghost" type="button">Весь день</button>
+          </div>
+          <div class="modal-actions-right">
+            <button id="tm-cancel-btn" class="btn btn-ghost" type="button">Отмена</button>
+            <button id="tm-save-btn" class="btn btn-primary" type="submit">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toast-message" class="toast-message hidden" role="status" aria-live="polite"></div>
 
   <script src="vendor/chart.umd.min.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

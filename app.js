@@ -1,6 +1,8 @@
 (() => {
   const STORAGE_KEY = 'pnl_calendar_entries_v1';
   const INPUT_MODE_STORAGE_KEY = 'pnl_calendar_input_mode_v1';
+  const DEPOSIT_STORAGE_KEY = 'pnl_calendar_deposit_v1';
+  const UNIT_STORAGE_KEY = 'pnl_calendar_unit_v1';
 
   const MONTH_NAMES_NOMINATIVE = [
     'Январь',
@@ -51,14 +53,20 @@
     today: new Date(),
     viewYear: new Date().getFullYear(),
     viewMonth: new Date().getMonth(),
+    activeView: 'calendar',
+    equityPeriod: 'month',
+    analyticsPeriod: 'month',
     miniCalOpen: false,
     miniCalMode: 'days',
     miniYear: new Date().getFullYear(),
     miniMonth: new Date().getMonth(),
     selectedDateKey: null,
     editingDealId: null,
+    tradeModal: null,
     entryMode: loadInputMode(),
     selectedDirection: 'long',
+    startingDeposit: loadDeposit(),
+    displayUnit: loadDisplayUnit(),
     entries: loadEntries(),
   };
 
@@ -70,6 +78,25 @@
     nextMonthBtn: document.getElementById('next-month-btn'),
     todayBtn: document.getElementById('today-btn'),
     calendarGrid: document.getElementById('calendar-grid'),
+
+    depositBtn: document.getElementById('deposit-btn'),
+    depositBtnLabel: document.getElementById('deposit-btn-label'),
+    unitUsdBtn: document.getElementById('unit-usd-btn'),
+    unitPctBtn: document.getElementById('unit-pct-btn'),
+    depositModalBackdrop: document.getElementById('deposit-modal-backdrop'),
+    depositCloseBtn: document.getElementById('deposit-close-btn'),
+    depositCancelBtn: document.getElementById('deposit-cancel-btn'),
+    depositClearBtn: document.getElementById('deposit-clear-btn'),
+    depositForm: document.getElementById('deposit-form'),
+    depositInput: document.getElementById('deposit-input'),
+
+    tabCalendarBtn: document.getElementById('tab-calendar-btn'),
+    tabTradesBtn: document.getElementById('tab-trades-btn'),
+    tabAnalyticsBtn: document.getElementById('tab-analytics-btn'),
+    tabTradesCount: document.getElementById('tab-trades-count'),
+    viewCalendar: document.getElementById('view-calendar'),
+    viewTrades: document.getElementById('view-trades'),
+    viewAnalytics: document.getElementById('view-analytics'),
 
     miniCalPopover: document.getElementById('mini-calendar-popover'),
     miniPrevBtn: document.getElementById('mini-prev-btn'),
@@ -99,7 +126,7 @@
     dealForm: document.getElementById('deal-form'),
     modeTickerBtn: document.getElementById('mode-ticker-btn'),
     modePnlBtn: document.getElementById('mode-pnl-btn'),
-    tickerFieldsRow: document.getElementById('ticker-fields-row'),
+    tickerFieldGroup: document.getElementById('ticker-field-group'),
     tickerInput: document.getElementById('ticker-input'),
     dirLongBtn: document.getElementById('dir-long-btn'),
     dirShortBtn: document.getElementById('dir-short-btn'),
@@ -117,13 +144,63 @@
 
     equityChart: document.getElementById('equity-chart'),
     equityEmpty: document.getElementById('equity-empty'),
+    equitySubtitle: document.getElementById('equity-subtitle'),
     equityPeak: document.getElementById('equity-peak'),
     equityDrawdown: document.getElementById('equity-drawdown'),
+    equityPeriodBtns: document.querySelectorAll('[data-equity-period]'),
+
+    tradesSearchInput: document.getElementById('trades-search-input'),
+    tradesPeriodFilter: document.getElementById('trades-period-filter'),
+    tradesDirFilter: document.getElementById('trades-dir-filter'),
+    tradesResultFilter: document.getElementById('trades-result-filter'),
+    tradesResetFiltersBtn: document.getElementById('trades-reset-filters-btn'),
+    tradesFilteredCount: document.getElementById('trades-filtered-count'),
+    tradesFilteredPnl: document.getElementById('trades-filtered-pnl'),
+    tradesFilteredWinrate: document.getElementById('trades-filtered-winrate'),
+    allTradesList: document.getElementById('all-trades-list'),
+
+    analyticsPeriodBtns: document.querySelectorAll('[data-analytics-period]'),
+    analyticsSubtitle: document.getElementById('analytics-subtitle'),
+    anNetPnl: document.getElementById('an-net-pnl'),
+    anNetPnlSub: document.getElementById('an-net-pnl-sub'),
+    anBalance: document.getElementById('an-balance'),
+    anBalanceSub: document.getElementById('an-balance-sub'),
+    anProfitFactor: document.getElementById('an-profit-factor'),
+    anPfSub: document.getElementById('an-pf-sub'),
+    anWinrate: document.getElementById('an-winrate'),
+    anWinrateSub: document.getElementById('an-winrate-sub'),
+    anAvgWinLoss: document.getElementById('an-avg-win-loss'),
+    anAvgSub: document.getElementById('an-avg-sub'),
+    anBestWorst: document.getElementById('an-best-worst'),
+    anBestWorstSub: document.getElementById('an-best-worst-sub'),
+    anLsTotal: document.getElementById('an-ls-total'),
+    anLongShortBody: document.getElementById('an-long-short-body'),
+    anTickersCount: document.getElementById('an-tickers-count'),
+    anTickersBody: document.getElementById('an-tickers-body'),
 
     exportBtn: document.getElementById('export-btn'),
     importBtn: document.getElementById('import-btn'),
     importFileInput: document.getElementById('import-file-input'),
     toastMessage: document.getElementById('toast-message'),
+
+    tradeModalBackdrop: document.getElementById('trade-modal-backdrop'),
+    tradeModalKicker: document.getElementById('trade-modal-kicker'),
+    tradeModalTitle: document.getElementById('trade-modal-title'),
+    tradeModalCloseBtn: document.getElementById('trade-modal-close-btn'),
+    tradeModalForm: document.getElementById('trade-modal-form'),
+    tmTickerGroup: document.getElementById('tm-ticker-group'),
+    tmTickerInput: document.getElementById('tm-ticker-input'),
+    tmTradesGroup: document.getElementById('tm-trades-group'),
+    tmTradesInput: document.getElementById('tm-trades-input'),
+    tmDirLongBtn: document.getElementById('tm-dir-long-btn'),
+    tmDirShortBtn: document.getElementById('tm-dir-short-btn'),
+    tmPnlInput: document.getElementById('tm-pnl-input'),
+    tmSignPlusBtn: document.getElementById('tm-sign-plus-btn'),
+    tmSignMinusBtn: document.getElementById('tm-sign-minus-btn'),
+    tmNoteInput: document.getElementById('tm-note-input'),
+    tmDeleteBtn: document.getElementById('tm-delete-btn'),
+    tmOpenDayBtn: document.getElementById('tm-open-day-btn'),
+    tmCancelBtn: document.getElementById('tm-cancel-btn'),
   };
 
   let equityChartInstance = null;
@@ -154,6 +231,43 @@
     }
   }
 
+  function loadDeposit() {
+    try {
+      const raw = Number(localStorage.getItem(DEPOSIT_STORAGE_KEY));
+      return Number.isFinite(raw) && raw > 0 ? roundMoney(raw) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveDeposit(value) {
+    try {
+      if (value > 0) {
+        localStorage.setItem(DEPOSIT_STORAGE_KEY, String(value));
+      } else {
+        localStorage.removeItem(DEPOSIT_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function loadDisplayUnit() {
+    try {
+      return localStorage.getItem(UNIT_STORAGE_KEY) === 'percent' ? 'percent' : 'usd';
+    } catch {
+      return 'usd';
+    }
+  }
+
+  function saveDisplayUnit(unit) {
+    try {
+      localStorage.setItem(UNIT_STORAGE_KEY, unit);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   function normalizeDeal(rawDeal) {
     if (!rawDeal || typeof rawDeal !== 'object') return null;
     const pnl = Number(rawDeal.pnl);
@@ -164,9 +278,12 @@
     const trades = Number.isInteger(parsedTrades) && parsedTrades > 0 ? parsedTrades : 1;
 
     if (rawDeal.kind === 'pnl') {
+      const direction =
+        rawDeal.direction === 'short' ? 'short' : rawDeal.direction === 'long' ? 'long' : null;
       return {
         id: typeof rawDeal.id === 'string' && rawDeal.id ? rawDeal.id : createId(),
         kind: 'pnl',
+        direction,
         pnl: roundMoney(pnl),
         trades,
         note,
@@ -279,6 +396,38 @@
     return `$${formatted}`;
   }
 
+  function formatBalance(value) {
+    const abs = Math.abs(value);
+    const hasCents = Math.round(abs * 100) % 100 !== 0;
+    const digits = hasCents ? 2 : 0;
+    const formatted = abs.toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    return value < 0 ? `-$${formatted}` : `$${formatted}`;
+  }
+
+  function getEffectiveUnit() {
+    return state.startingDeposit > 0 && state.displayUnit === 'percent' ? 'percent' : 'usd';
+  }
+
+  function formatPercent(pnlValue, baseDeposit = state.startingDeposit) {
+    if (!(baseDeposit > 0)) return '0%';
+    const pct = roundMoney((pnlValue / baseDeposit) * 100);
+    const abs = Math.abs(pct);
+    const str = Number.isInteger(abs) ? String(abs) : abs.toFixed(2).replace(/0$/, '');
+    if (pct > 0) return `+${str}%`;
+    if (pct < 0) return `-${str}%`;
+    return '0%';
+  }
+
+  function formatResult(pnlValue, options = {}) {
+    if (getEffectiveUnit() === 'percent') {
+      return formatPercent(pnlValue);
+    }
+    return formatMoney(pnlValue, options);
+  }
+
   function pluralize(count, one, few, many) {
     const mod10 = count % 10;
     const mod100 = count % 100;
@@ -301,12 +450,79 @@
       .map((deal) => {
         const notePart = deal.note ? ` — ${deal.note}` : '';
         if (deal.kind === 'pnl') {
-          return `PnL (${formatTrades(deal.trades)}): ${formatMoney(deal.pnl)}${notePart}`;
+          const dirPart = deal.direction
+            ? `${deal.direction === 'short' ? 'Short' : 'Long'}, `
+            : '';
+          return `PnL (${dirPart}${formatTrades(deal.trades)}): ${formatMoney(deal.pnl)}${notePart}`;
         }
         const dir = deal.direction === 'short' ? 'Short' : 'Long';
         return `${deal.ticker} (${dir}): ${formatMoney(deal.pnl)}${notePart}`;
       })
       .join('\n');
+  }
+
+  function renderDepositControls() {
+    const hasDeposit = state.startingDeposit > 0;
+    els.depositBtnLabel.textContent = hasDeposit
+      ? `Депозит: ${formatBalance(state.startingDeposit)}`
+      : 'Задать депозит';
+    els.depositBtn.classList.toggle('has-deposit', hasDeposit);
+
+    const effectiveUnit = getEffectiveUnit();
+    els.unitUsdBtn.classList.toggle('active', effectiveUnit === 'usd');
+    els.unitPctBtn.classList.toggle('active', effectiveUnit === 'percent');
+    els.unitPctBtn.disabled = !hasDeposit;
+    els.unitPctBtn.title = hasDeposit
+      ? 'Отображать в % к депозиту'
+      : 'Сначала задайте стартовый депозит';
+  }
+
+  function openDepositModal() {
+    els.depositInput.value = state.startingDeposit > 0 ? String(state.startingDeposit) : '';
+    els.depositClearBtn.classList.toggle('hidden', state.startingDeposit <= 0);
+    els.depositModalBackdrop.classList.remove('hidden');
+    requestAnimationFrame(() => els.depositInput.focus());
+  }
+
+  function closeDepositModal() {
+    els.depositModalBackdrop.classList.add('hidden');
+  }
+
+  function handleDepositSubmit(event) {
+    event.preventDefault();
+    const raw = els.depositInput.value.trim();
+    if (!raw) {
+      state.startingDeposit = 0;
+      saveDeposit(0);
+      closeDepositModal();
+      renderAll();
+      showToast('Стартовый депозит сброшен');
+      return;
+    }
+
+    const parsed = parsePnlInput(raw);
+    if (Number.isNaN(parsed) || parsed < 0) {
+      els.depositInput.focus();
+      return;
+    }
+
+    state.startingDeposit = roundMoney(parsed);
+    saveDeposit(state.startingDeposit);
+    closeDepositModal();
+    renderAll();
+    showToast(
+      state.startingDeposit > 0
+        ? `Депозит установлен: ${formatBalance(state.startingDeposit)}`
+        : 'Стартовый депозит сброшен'
+    );
+  }
+
+  function handleDepositClear() {
+    state.startingDeposit = 0;
+    saveDeposit(0);
+    closeDepositModal();
+    renderAll();
+    showToast('Стартовый депозит сброшен');
   }
 
   function renderSummary() {
@@ -322,23 +538,30 @@
     const totalTrades = monthDayStats.reduce((acc, day) => acc + day.trades, 0);
     const winrate = tradingDays > 0 ? (winDays / tradingDays) * 100 : 0;
 
-    els.summaryTotalPnl.textContent = formatMoney(totalPnl, {
-      alwaysShowCents: tradingDays > 0 && Math.round(Math.abs(totalPnl) * 100) % 100 !== 0,
-    });
+    const alwaysShowCents = tradingDays > 0 && Math.round(Math.abs(totalPnl) * 100) % 100 !== 0;
+    els.summaryTotalPnl.textContent = formatResult(totalPnl, { alwaysShowCents });
     els.summaryTotalPnl.classList.remove('profit', 'loss', 'neutral');
 
     if (tradingDays === 0) {
       els.summaryTotalPnl.classList.add('neutral');
       els.summaryPnlHint.textContent = 'Нет данных за месяц';
-    } else if (totalPnl > 0) {
-      els.summaryTotalPnl.classList.add('profit');
-      els.summaryPnlHint.textContent = 'Положительный результат месяца';
-    } else if (totalPnl < 0) {
-      els.summaryTotalPnl.classList.add('loss');
-      els.summaryPnlHint.textContent = 'Отрицательный результат месяца';
     } else {
-      els.summaryTotalPnl.classList.add('neutral');
-      els.summaryPnlHint.textContent = 'Месяц закрыт в ноль';
+      if (totalPnl > 0) els.summaryTotalPnl.classList.add('profit');
+      else if (totalPnl < 0) els.summaryTotalPnl.classList.add('loss');
+      else els.summaryTotalPnl.classList.add('neutral');
+
+      if (state.startingDeposit > 0) {
+        els.summaryPnlHint.textContent =
+          getEffectiveUnit() === 'percent'
+            ? `${formatMoney(totalPnl, { alwaysShowCents })} к депозиту`
+            : `${formatPercent(totalPnl)} к депозиту`;
+      } else if (totalPnl > 0) {
+        els.summaryPnlHint.textContent = 'Положительный результат месяца';
+      } else if (totalPnl < 0) {
+        els.summaryPnlHint.textContent = 'Отрицательный результат месяца';
+      } else {
+        els.summaryPnlHint.textContent = 'Месяц закрыт в ноль';
+      }
     }
 
     const formattedWinrate = Number.isInteger(winrate) ? `${winrate}%` : `${winrate.toFixed(1)}%`;
@@ -431,7 +654,7 @@
 
     const pnlEl = document.createElement('span');
     pnlEl.className = 'week-pnl';
-    pnlEl.textContent = weekTrades === 0 ? '—' : formatMoney(weekPnl);
+    pnlEl.textContent = weekTrades === 0 ? '—' : formatResult(weekPnl);
 
     const tradesEl = document.createElement('span');
     tradesEl.className = 'week-trades';
@@ -504,7 +727,7 @@
 
       const pnlEl = document.createElement('span');
       pnlEl.className = 'day-pnl';
-      pnlEl.textContent = formatMoney(stats.pnl);
+      pnlEl.textContent = formatResult(stats.pnl);
 
       const tradesEl = document.createElement('span');
       tradesEl.className = 'day-trades';
@@ -544,30 +767,38 @@
     els.dirShortBtn.classList.toggle('active', state.selectedDirection === 'short');
   }
 
-  function updateSignPills() {
-    const raw = els.pnlInput.value.trim();
+  function updateSignPillsFor(inputEl, plusBtn, minusBtn) {
+    const raw = inputEl.value.trim();
     const value = parsePnlInput(raw);
     const hasValue = !Number.isNaN(value);
 
-    els.signPlusBtn.classList.toggle('active', hasValue && value > 0);
-    els.signMinusBtn.classList.toggle('active', raw.startsWith('-') || (hasValue && value < 0));
+    plusBtn.classList.toggle('active', hasValue && value > 0);
+    minusBtn.classList.toggle('active', raw.startsWith('-') || (hasValue && value < 0));
   }
 
-  function applySign(sign) {
-    const raw = els.pnlInput.value.trim();
+  function applySignFor(inputEl, plusBtn, minusBtn, sign) {
+    const raw = inputEl.value.trim();
     const numeric = parsePnlInput(raw);
 
     if (Number.isNaN(numeric)) {
-      els.pnlInput.value = sign < 0 ? '-' : '';
-      els.pnlInput.focus();
-      updateSignPills();
+      inputEl.value = sign < 0 ? '-' : '';
+      inputEl.focus();
+      updateSignPillsFor(inputEl, plusBtn, minusBtn);
       return;
     }
 
     const abs = Math.abs(numeric);
-    els.pnlInput.value = sign < 0 ? String(-abs) : String(abs);
-    els.pnlInput.focus();
-    updateSignPills();
+    inputEl.value = sign < 0 ? String(-abs) : String(abs);
+    inputEl.focus();
+    updateSignPillsFor(inputEl, plusBtn, minusBtn);
+  }
+
+  function updateSignPills() {
+    updateSignPillsFor(els.pnlInput, els.signPlusBtn, els.signMinusBtn);
+  }
+
+  function applySign(sign) {
+    applySignFor(els.pnlInput, els.signPlusBtn, els.signMinusBtn, sign);
   }
 
   function focusActiveField() {
@@ -594,7 +825,7 @@
     els.modePnlBtn.classList.toggle('active', !isTicker);
     els.modePnlBtn.setAttribute('aria-selected', String(!isTicker));
 
-    els.tickerFieldsRow.classList.toggle('hidden', !isTicker);
+    els.tickerFieldGroup.classList.toggle('hidden', !isTicker);
     els.pnlTradesGroup.classList.toggle('hidden', isTicker);
 
     els.tickerInput.required = isTicker;
@@ -692,9 +923,15 @@
       titleEl.className = 'deal-ticker';
 
       if (deal.kind === 'pnl') {
-        dirBadge.className = 'deal-dir-badge pnl';
-        dirBadge.textContent = 'PnL';
-        titleEl.textContent = formatTrades(deal.trades);
+        if (deal.direction === 'long' || deal.direction === 'short') {
+          dirBadge.className = `deal-dir-badge ${deal.direction}`;
+          dirBadge.textContent = deal.direction === 'short' ? 'Short' : 'Long';
+          titleEl.textContent = `PnL · ${formatTrades(deal.trades)}`;
+        } else {
+          dirBadge.className = 'deal-dir-badge pnl';
+          dirBadge.textContent = 'PnL';
+          titleEl.textContent = formatTrades(deal.trades);
+        }
       } else {
         dirBadge.className = `deal-dir-badge ${deal.direction}`;
         dirBadge.textContent = deal.direction === 'short' ? 'Short' : 'Long';
@@ -815,6 +1052,7 @@
       state.entryMode === 'pnl'
         ? {
             kind: 'pnl',
+            direction: state.selectedDirection,
             pnl: cleanPnl,
             trades: tradesCount,
             note,
@@ -859,6 +1097,7 @@
 
     if (mode === 'pnl') {
       els.tradesCountInput.value = String(deal.trades || 1);
+      setDirection(deal.direction || 'long');
     } else {
       els.tickerInput.value = deal.ticker;
       setDirection(deal.direction);
@@ -1038,48 +1277,94 @@
     els.miniMonthsGrid.appendChild(fragment);
   }
 
-  function buildMonthlyEquitySeries() {
-    const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
-    const shortMonth = MONTH_NAMES_SHORT[state.viewMonth].toLowerCase();
+  function getEntriesForPeriod(period) {
+    const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
+    const yearPrefix = `${state.viewYear}-`;
+
+    return Object.entries(state.entries)
+      .filter(([key, entry]) => {
+        if (!entry?.deals?.length) return false;
+        if (period === 'month') return key.startsWith(monthPrefix);
+        if (period === 'year') return key.startsWith(yearPrefix);
+        return true;
+      })
+      .sort(([a], [b]) => a.localeCompare(b));
+  }
+
+  function formatShortChartDate(dateKey) {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    const shortMonth = MONTH_NAMES_SHORT[month - 1].toLowerCase();
+    if (state.equityPeriod === 'all' && year !== state.viewYear) {
+      return `${day} ${shortMonth} ${String(year).slice(-2)}`;
+    }
+    return `${day} ${shortMonth}`;
+  }
+
+  function getPeriodLabel(period) {
+    if (period === 'month') {
+      return `${MONTH_NAMES_NOMINATIVE[state.viewMonth]} ${state.viewYear}`;
+    }
+    if (period === 'year') {
+      return `${state.viewYear} год`;
+    }
+    return 'всё время';
+  }
+
+  function buildEquitySeries(period) {
+    const effectiveUnit = getEffectiveUnit();
+    const isPct = effectiveUnit === 'percent';
+    const baseValue = !isPct && state.startingDeposit > 0 ? state.startingDeposit : 0;
 
     const labels = ['Старт'];
-    const values = [0];
-    const metaPoints = [{ dateKey: null, heading: 'Начало месяца', dayPnl: 0, trades: 0 }];
+    const values = [baseValue];
+    const metaPoints = [
+      {
+        dateKey: null,
+        heading: `Старт (${getPeriodLabel(period)})`,
+        dayPnl: 0,
+        trades: 0,
+        cumulativePnl: 0,
+        balance: baseValue,
+      },
+    ];
 
+    const periodEntries = getEntriesForPeriod(period);
     let cumulativePnl = 0;
-    let peak = 0;
+    let peak = baseValue;
     let maxDrawdown = 0;
-    let tradingDaysCount = 0;
 
-    for (let day = 1; day <= daysInMonth; day += 1) {
-      const dateKey = toDateKey(state.viewYear, state.viewMonth, day);
-      const deals = getDayDeals(dateKey);
-      if (deals.length === 0) continue;
-
-      const stats = getDayStats(deals);
-      tradingDaysCount += 1;
+    for (const [dateKey, entry] of periodEntries) {
+      const stats = getDayStats(entry.deals);
       cumulativePnl = roundMoney(cumulativePnl + stats.pnl);
 
-      if (cumulativePnl > peak) {
-        peak = cumulativePnl;
+      const pointValue = isPct
+        ? roundMoney((cumulativePnl / state.startingDeposit) * 100)
+        : roundMoney(baseValue + cumulativePnl);
+
+      if (pointValue > peak) {
+        peak = pointValue;
       }
-      const drawdown = roundMoney(cumulativePnl - peak);
+      const drawdown = roundMoney(pointValue - peak);
       if (drawdown < maxDrawdown) {
         maxDrawdown = drawdown;
       }
 
-      labels.push(`${day} ${shortMonth}`);
-      values.push(cumulativePnl);
+      labels.push(formatShortChartDate(dateKey));
+      values.push(pointValue);
       metaPoints.push({
         dateKey,
         heading: formatDateHeading(dateKey),
         dayPnl: stats.pnl,
         trades: stats.trades,
+        cumulativePnl,
+        balance: roundMoney(state.startingDeposit + cumulativePnl),
       });
     }
 
     return {
-      hasData: tradingDaysCount > 0,
+      hasData: periodEntries.length > 0,
+      isPct,
+      baseValue,
       labels,
       values,
       metaPoints,
@@ -1087,6 +1372,17 @@
       peak: roundMoney(peak),
       maxDrawdown: roundMoney(maxDrawdown),
     };
+  }
+
+  function formatChartAxisValue(value, isPct) {
+    if (isPct) {
+      const abs = Math.abs(value);
+      const str = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
+      if (value > 0) return `+${str}%`;
+      if (value < 0) return `-${str}%`;
+      return '0%';
+    }
+    return state.startingDeposit > 0 ? formatBalance(value) : formatMoney(value);
   }
 
   function createEquityGradient(ctx, chartArea, isPositive) {
@@ -1107,13 +1403,34 @@
   function renderEquityChart() {
     if (!els.equityChart) return;
 
-    const series = buildMonthlyEquitySeries();
+    els.equityPeriodBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.equityPeriod === state.equityPeriod);
+    });
 
-    els.equityPeak.textContent = formatMoney(series.peak);
+    if (els.equitySubtitle) {
+      const modeText =
+        state.startingDeposit > 0
+          ? state.displayUnit === 'percent'
+            ? 'Доходность в % к депозиту'
+            : `Рост баланса от ${formatBalance(state.startingDeposit)}`
+          : 'Кумулятивный PnL по торговым дням';
+      els.equitySubtitle.textContent = `${modeText} (${getPeriodLabel(state.equityPeriod)})`;
+    }
+
+    const series = buildEquitySeries(state.equityPeriod);
+
+    els.equityPeak.textContent = formatChartAxisValue(series.peak, series.isPct);
     els.equityPeak.classList.remove('profit', 'loss');
-    if (series.peak > 0) els.equityPeak.classList.add('profit');
+    if (series.peak > series.baseValue) els.equityPeak.classList.add('profit');
 
-    els.equityDrawdown.textContent = series.maxDrawdown < 0 ? formatMoney(series.maxDrawdown) : '$0';
+    els.equityDrawdown.textContent =
+      series.maxDrawdown < 0
+        ? series.isPct
+          ? formatChartAxisValue(series.maxDrawdown, true)
+          : formatMoney(series.maxDrawdown)
+        : series.isPct
+          ? '0%'
+          : '$0';
     els.equityDrawdown.classList.remove('profit', 'loss');
     if (series.maxDrawdown < 0) els.equityDrawdown.classList.add('loss');
 
@@ -1136,7 +1453,7 @@
 
     const isPositive = series.finalPnl >= 0;
     const strokeColor = isPositive ? '#22c7a9' : '#f7525f';
-    const pointColors = series.values.map((val, idx) => {
+    const pointColors = series.values.map((_val, idx) => {
       if (idx === 0) return '#8c93a4';
       return series.metaPoints[idx].dayPnl >= 0 ? '#22c7a9' : '#f7525f';
     });
@@ -1150,6 +1467,7 @@
       equityChartInstance.data.datasets[0].pointBackgroundColor = pointColors;
       equityChartInstance.data.datasets[0].pointHoverBackgroundColor = pointColors;
       equityChartInstance.$equityMeta = series.metaPoints;
+      equityChartInstance.$equitySeries = series;
       equityChartInstance.update();
       return;
     }
@@ -1168,7 +1486,8 @@
             fill: true,
             backgroundColor: (context) => {
               const { chart } = context;
-              const isPos = (chart.data.datasets[0].data.at(-1) ?? 0) >= 0;
+              const ser = chart.$equitySeries;
+              const isPos = ser ? ser.finalPnl >= 0 : (chart.data.datasets[0].data.at(-1) ?? 0) >= 0;
               return createEquityGradient(chart.ctx, chart.chartArea, isPos);
             },
             pointRadius: 4,
@@ -1208,12 +1527,22 @@
               label: (item) => {
                 const chart = item.chart;
                 const meta = chart.$equityMeta?.[item.dataIndex];
-                const totalLine = `Баланс месяца: ${formatMoney(item.parsed.y)}`;
-                if (!meta || !meta.dateKey) return totalLine;
-                return [
-                  totalLine,
-                  `День: ${formatMoney(meta.dayPnl)} (${formatTrades(meta.trades)})`,
-                ];
+                if (!meta) return '';
+
+                const lines = [];
+                if (state.startingDeposit > 0) {
+                  lines.push(
+                    `Баланс: ${formatBalance(meta.balance)} (${formatMoney(meta.cumulativePnl)} | ${formatPercent(meta.cumulativePnl)})`
+                  );
+                } else {
+                  lines.push(`Баланс периода: ${formatMoney(meta.cumulativePnl)}`);
+                }
+
+                if (meta.dateKey) {
+                  const dayPct = state.startingDeposit > 0 ? ` (${formatPercent(meta.dayPnl)})` : '';
+                  lines.push(`День: ${formatMoney(meta.dayPnl)}${dayPct} · ${formatTrades(meta.trades)}`);
+                }
+                return lines;
               },
             },
           },
@@ -1238,8 +1567,13 @@
           },
           y: {
             grid: {
-              color: (context) =>
-                context.tick.value === 0 ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.05)',
+              color: (context) => {
+                const ser = equityChartInstance?.$equitySeries;
+                const base = ser ? ser.baseValue : 0;
+                return Math.abs(context.tick.value - base) < 1e-6
+                  ? 'rgba(255, 255, 255, 0.16)'
+                  : 'rgba(255, 255, 255, 0.05)';
+              },
             },
             border: {
               color: '#262c3a',
@@ -1249,13 +1583,17 @@
               font: {
                 size: 11.5,
               },
-              callback: (value) => formatMoney(Number(value)),
+              callback: (value) => {
+                const ser = equityChartInstance?.$equitySeries;
+                return formatChartAxisValue(Number(value), ser ? ser.isPct : false);
+              },
             },
           },
         },
       },
     });
     equityChartInstance.$equityMeta = series.metaPoints;
+    equityChartInstance.$equitySeries = series;
   }
 
   function showToast(message, type = 'success') {
@@ -1281,9 +1619,11 @@
     );
     const payload = {
       app: 'pnl-calendar',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       inputMode: state.entryMode,
+      startingDeposit: state.startingDeposit,
+      displayUnit: state.displayUnit,
       entries: state.entries,
     };
 
@@ -1351,22 +1691,687 @@
       setEntryMode(parsed.inputMode, { persist: true, focus: false });
     }
 
+    if (typeof parsed.startingDeposit === 'number' && Number.isFinite(parsed.startingDeposit) && parsed.startingDeposit >= 0) {
+      state.startingDeposit = roundMoney(parsed.startingDeposit);
+      saveDeposit(state.startingDeposit);
+    }
+
+    if (parsed.displayUnit === 'usd' || parsed.displayUnit === 'percent') {
+      state.displayUnit = parsed.displayUnit;
+      saveDisplayUnit(state.displayUnit);
+    }
+
     renderAll();
     showToast(`Импортировано торговых дней: ${importedDays}`);
     return true;
   }
 
+  function setActiveView(view) {
+    state.activeView = view;
+
+    const views = [
+      { id: 'calendar', btn: els.tabCalendarBtn, panel: els.viewCalendar },
+      { id: 'trades', btn: els.tabTradesBtn, panel: els.viewTrades },
+      { id: 'analytics', btn: els.tabAnalyticsBtn, panel: els.viewAnalytics },
+    ];
+
+    for (const item of views) {
+      const isActive = item.id === view;
+      item.btn.classList.toggle('active', isActive);
+      item.btn.setAttribute('aria-selected', String(isActive));
+      item.panel.classList.toggle('hidden', !isActive);
+    }
+
+    if (view === 'calendar') {
+      renderEquityChart();
+    } else if (view === 'trades') {
+      renderAllTradesTab();
+    } else if (view === 'analytics') {
+      renderAnalyticsTab();
+    }
+  }
+
+  function getAllFlatDeals() {
+    const rows = [];
+    const sortedDates = Object.keys(state.entries).sort((a, b) => b.localeCompare(a));
+
+    for (const dateKey of sortedDates) {
+      const deals = getDayDeals(dateKey);
+      for (let i = deals.length - 1; i >= 0; i -= 1) {
+        rows.push({ dateKey, deal: deals[i] });
+      }
+    }
+    return rows;
+  }
+
+  function renderAllTradesTab() {
+    const allRows = getAllFlatDeals();
+    const totalAllTrades = allRows.reduce((acc, row) => acc + Number(row.deal.trades || 1), 0);
+    els.tabTradesCount.textContent = String(totalAllTrades);
+
+    const search = (els.tradesSearchInput.value || '').trim().toLowerCase();
+    const period = els.tradesPeriodFilter.value;
+    const dirFilter = els.tradesDirFilter.value;
+    const resultFilter = els.tradesResultFilter.value;
+
+    const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
+
+    const filtered = allRows.filter(({ dateKey, deal }) => {
+      if (period === 'month' && !dateKey.startsWith(monthPrefix)) return false;
+
+      if (dirFilter === 'long' && deal.direction !== 'long') return false;
+      if (dirFilter === 'short' && deal.direction !== 'short') return false;
+      if (dirFilter === 'pnl' && deal.kind !== 'pnl') return false;
+
+      if (resultFilter === 'profit' && !(deal.pnl > 0)) return false;
+      if (resultFilter === 'loss' && !(deal.pnl < 0)) return false;
+
+      if (search) {
+        const tickerText = deal.kind === 'ticker' ? deal.ticker.toLowerCase() : 'pnl';
+        const noteText = (deal.note || '').toLowerCase();
+        if (!tickerText.includes(search) && !noteText.includes(search) && !dateKey.includes(search)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    const hasActiveFilters =
+      search !== '' || period !== 'all' || dirFilter !== 'all' || resultFilter !== 'all';
+    els.tradesResetFiltersBtn.classList.toggle('hidden', !hasActiveFilters);
+
+    const filteredTradesCount = filtered.reduce((acc, row) => acc + Number(row.deal.trades || 1), 0);
+    const filteredPnl = roundMoney(filtered.reduce((acc, row) => acc + Number(row.deal.pnl || 0), 0));
+    const winEntries = filtered.filter((row) => row.deal.pnl > 0).length;
+    const filteredWinrate = filtered.length > 0 ? (winEntries / filtered.length) * 100 : 0;
+
+    els.tradesFilteredCount.textContent = String(filteredTradesCount);
+    els.tradesFilteredPnl.textContent = formatResult(filteredPnl);
+    els.tradesFilteredPnl.classList.remove('profit', 'loss', 'neutral');
+    if (filteredPnl > 0) els.tradesFilteredPnl.classList.add('profit');
+    else if (filteredPnl < 0) els.tradesFilteredPnl.classList.add('loss');
+    else els.tradesFilteredPnl.classList.add('neutral');
+
+    els.tradesFilteredWinrate.textContent = Number.isInteger(filteredWinrate)
+      ? `${filteredWinrate}%`
+      : `${filteredWinrate.toFixed(1)}%`;
+
+    els.allTradesList.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'deals-empty';
+      empty.textContent =
+        allRows.length === 0
+          ? 'Сделок пока нет. Нажмите на любой день в календаре, чтобы добавить первую запись.'
+          : 'По выбранным фильтрам сделок не найдено.';
+      els.allTradesList.appendChild(empty);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const { dateKey, deal } of filtered) {
+      const row = document.createElement('div');
+      row.className = 'trade-log-row';
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'trade-log-date';
+      dateEl.textContent = formatDateHeading(dateKey);
+
+      const badgeEl = document.createElement('span');
+      if (deal.kind === 'pnl') {
+        if (deal.direction === 'long' || deal.direction === 'short') {
+          badgeEl.className = `deal-dir-badge ${deal.direction}`;
+          badgeEl.textContent = deal.direction === 'short' ? 'Short' : 'Long';
+        } else {
+          badgeEl.className = 'deal-dir-badge pnl';
+          badgeEl.textContent = 'PnL';
+        }
+      } else {
+        badgeEl.className = `deal-dir-badge ${deal.direction}`;
+        badgeEl.textContent = deal.direction === 'short' ? 'Short' : 'Long';
+      }
+
+      const mainEl = document.createElement('div');
+      mainEl.className = 'trade-log-main';
+
+      const titleEl = document.createElement('span');
+      titleEl.className = 'deal-ticker';
+      titleEl.textContent =
+        deal.kind === 'pnl'
+          ? deal.direction
+            ? `PnL · ${formatTrades(deal.trades)}`
+            : formatTrades(deal.trades)
+          : deal.ticker;
+      mainEl.appendChild(titleEl);
+
+      if (deal.note) {
+        const noteEl = document.createElement('span');
+        noteEl.className = 'trade-log-note';
+        noteEl.textContent = deal.note;
+        noteEl.title = deal.note;
+        mainEl.appendChild(noteEl);
+      }
+
+      const pnlWrap = document.createElement('div');
+      pnlWrap.className = 'trade-log-pnl-wrap';
+
+      const pnlEl = document.createElement('span');
+      pnlEl.className = 'trade-log-pnl';
+      if (deal.pnl > 0) pnlEl.classList.add('profit');
+      else if (deal.pnl < 0) pnlEl.classList.add('loss');
+      else pnlEl.classList.add('neutral');
+      pnlEl.textContent = formatResult(deal.pnl);
+      pnlWrap.appendChild(pnlEl);
+
+      if (state.startingDeposit > 0) {
+        const subEl = document.createElement('span');
+        subEl.className = 'trade-log-subpnl';
+        subEl.textContent =
+          getEffectiveUnit() === 'percent' ? formatMoney(deal.pnl) : formatPercent(deal.pnl);
+        pnlWrap.appendChild(subEl);
+      }
+
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'trade-log-open-btn';
+      openBtn.dataset.openDate = dateKey;
+      openBtn.dataset.openDealId = deal.id;
+      openBtn.textContent = 'Открыть';
+
+      row.appendChild(dateEl);
+      row.appendChild(badgeEl);
+      row.appendChild(mainEl);
+      row.appendChild(pnlWrap);
+      row.appendChild(openBtn);
+      fragment.appendChild(row);
+    }
+
+    els.allTradesList.appendChild(fragment);
+  }
+
+  function renderAnalyticsTab() {
+    els.analyticsPeriodBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.analyticsPeriod === state.analyticsPeriod);
+    });
+    els.analyticsSubtitle.textContent = `Показатели эффективности за: ${getPeriodLabel(state.analyticsPeriod)}`;
+
+    const periodEntries = getEntriesForPeriod(state.analyticsPeriod);
+    const allEntries = getEntriesForPeriod('all');
+
+    const daySummaries = periodEntries.map(([dateKey, entry]) => ({
+      dateKey,
+      ...getDayStats(entry.deals),
+    }));
+
+    const flatDeals = [];
+    for (const [dateKey, entry] of periodEntries) {
+      for (const deal of entry.deals) {
+        flatDeals.push({ dateKey, deal });
+      }
+    }
+
+    const netPnl = roundMoney(daySummaries.reduce((acc, day) => acc + day.pnl, 0));
+    const totalTrades = daySummaries.reduce((acc, day) => acc + day.trades, 0);
+    const allTimePnl = roundMoney(
+      allEntries.reduce((acc, [, entry]) => acc + getDayStats(entry.deals).pnl, 0)
+    );
+
+    // 1. Net PnL
+    els.anNetPnl.textContent = formatResult(netPnl);
+    els.anNetPnl.classList.remove('profit', 'loss', 'neutral');
+    if (netPnl > 0) els.anNetPnl.classList.add('profit');
+    else if (netPnl < 0) els.anNetPnl.classList.add('loss');
+    else els.anNetPnl.classList.add('neutral');
+
+    if (flatDeals.length === 0) {
+      els.anNetPnlSub.textContent = 'Нет сделок за период';
+    } else if (state.startingDeposit > 0) {
+      els.anNetPnlSub.textContent =
+        getEffectiveUnit() === 'percent'
+          ? `${formatMoney(netPnl)} · ${formatTrades(totalTrades)}`
+          : `${formatPercent(netPnl)} · ${formatTrades(totalTrades)}`;
+    } else {
+      els.anNetPnlSub.textContent = `${daySummaries.length} торг. дн. · ${formatTrades(totalTrades)}`;
+    }
+
+    // 2. Current Balance
+    els.anBalance.classList.remove('profit', 'loss', 'neutral');
+    if (state.startingDeposit > 0) {
+      const currentBalance = roundMoney(state.startingDeposit + allTimePnl);
+      els.anBalance.textContent = formatBalance(currentBalance);
+      if (allTimePnl > 0) els.anBalance.classList.add('profit');
+      else if (allTimePnl < 0) els.anBalance.classList.add('loss');
+      else els.anBalance.classList.add('neutral');
+      els.anBalanceSub.textContent = `Старт: ${formatBalance(state.startingDeposit)} (${formatPercent(allTimePnl)})`;
+    } else {
+      els.anBalance.textContent = '—';
+      els.anBalance.classList.add('neutral');
+      els.anBalanceSub.textContent = 'Укажите стартовый депозит сверху';
+    }
+
+    // 3. Profit Factor & Avg Win / Avg Loss
+    const wins = flatDeals.filter((x) => x.deal.pnl > 0);
+    const losses = flatDeals.filter((x) => x.deal.pnl < 0);
+    const grossProfit = roundMoney(wins.reduce((acc, x) => acc + x.deal.pnl, 0));
+    const grossLossAbs = roundMoney(Math.abs(losses.reduce((acc, x) => acc + x.deal.pnl, 0)));
+
+    els.anProfitFactor.classList.remove('profit', 'loss', 'neutral');
+    if (grossProfit === 0 && grossLossAbs === 0) {
+      els.anProfitFactor.textContent = '0.00';
+      els.anProfitFactor.classList.add('neutral');
+    } else if (grossLossAbs === 0) {
+      els.anProfitFactor.textContent = '∞';
+      els.anProfitFactor.classList.add('profit');
+    } else {
+      const pf = grossProfit / grossLossAbs;
+      els.anProfitFactor.textContent = pf.toFixed(2);
+      if (pf >= 1.5) els.anProfitFactor.classList.add('profit');
+      else if (pf < 1) els.anProfitFactor.classList.add('loss');
+      else els.anProfitFactor.classList.add('neutral');
+    }
+    els.anPfSub.textContent = `Профит ${formatMoney(grossProfit)} / Убыток ${formatMoney(-grossLossAbs)}`;
+
+    // 4. Winrate (days & entries)
+    const winDaysCount = daySummaries.filter((d) => d.pnl > 0).length;
+    const dayWinrate = daySummaries.length > 0 ? (winDaysCount / daySummaries.length) * 100 : 0;
+    const entryWinrate = flatDeals.length > 0 ? (wins.length / flatDeals.length) * 100 : 0;
+    els.anWinrate.textContent = Number.isInteger(dayWinrate) ? `${dayWinrate}%` : `${dayWinrate.toFixed(1)}%`;
+    els.anWinrateSub.textContent = `${winDaysCount}/${daySummaries.length} дн. · ${wins.length}/${flatDeals.length} зап. (${entryWinrate.toFixed(0)}%)`;
+
+    // 5. Avg Win / Avg Loss
+    const avgWin = wins.length > 0 ? roundMoney(grossProfit / wins.length) : 0;
+    const avgLoss = losses.length > 0 ? roundMoney(-grossLossAbs / losses.length) : 0;
+    els.anAvgWinLoss.textContent = `${formatResult(avgWin)} / ${formatResult(avgLoss)}`;
+    els.anAvgSub.textContent = `${wins.length} прибыльных · ${losses.length} убыточных записей`;
+
+    // 6. Best / Worst Day
+    if (daySummaries.length === 0) {
+      els.anBestWorst.textContent = '— / —';
+      els.anBestWorstSub.textContent = 'Нет данных за период';
+    } else {
+      const sortedByPnl = [...daySummaries].sort((a, b) => b.pnl - a.pnl);
+      const bestDay = sortedByPnl[0];
+      const worstDay = sortedByPnl[sortedByPnl.length - 1];
+      els.anBestWorst.textContent = `${formatResult(bestDay.pnl)} / ${formatResult(worstDay.pnl)}`;
+      els.anBestWorstSub.textContent = `${formatShortChartDate(bestDay.dateKey)} / ${formatShortChartDate(worstDay.dateKey)}`;
+    }
+
+    // 7. Long vs Short Breakdown
+    renderLongShortPanel(flatDeals);
+
+    // 8. Tickers Breakdown
+    renderTickersPanel(flatDeals);
+  }
+
+  function renderLongShortPanel(flatDeals) {
+    const directionalDeals = flatDeals.filter(
+      (x) => x.deal.direction === 'long' || x.deal.direction === 'short'
+    );
+    const longs = directionalDeals.filter((x) => x.deal.direction === 'long');
+    const shorts = directionalDeals.filter((x) => x.deal.direction === 'short');
+
+    els.anLsTotal.textContent = String(directionalDeals.length);
+    els.anLongShortBody.innerHTML = '';
+
+    if (directionalDeals.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'deals-empty';
+      empty.textContent = 'Нет сделок с направлением Long или Short за выбранный период.';
+      els.anLongShortBody.appendChild(empty);
+      return;
+    }
+
+    const longPct = Math.round((longs.length / directionalDeals.length) * 100);
+    const shortPct = 100 - longPct;
+
+    const ratioBar = document.createElement('div');
+    ratioBar.className = 'ls-ratio-bar';
+    const longSeg = document.createElement('div');
+    longSeg.className = 'ls-ratio-long';
+    longSeg.style.width = `${longPct}%`;
+    const shortSeg = document.createElement('div');
+    shortSeg.className = 'ls-ratio-short';
+    shortSeg.style.width = `${shortPct}%`;
+    ratioBar.appendChild(longSeg);
+    ratioBar.appendChild(shortSeg);
+    els.anLongShortBody.appendChild(ratioBar);
+
+    const groups = [
+      { label: 'Long', badgeClass: 'long', list: longs, pct: longPct },
+      { label: 'Short', badgeClass: 'short', list: shorts, pct: shortPct },
+    ];
+
+    for (const grp of groups) {
+      const pnl = roundMoney(grp.list.reduce((acc, x) => acc + x.deal.pnl, 0));
+      const winsCount = grp.list.filter((x) => x.deal.pnl > 0).length;
+      const wr = grp.list.length > 0 ? Math.round((winsCount / grp.list.length) * 100) : 0;
+
+      const card = document.createElement('div');
+      card.className = 'ls-stat-card';
+
+      const left = document.createElement('div');
+      left.className = 'ls-stat-left';
+
+      const badge = document.createElement('span');
+      badge.className = `deal-dir-badge ${grp.badgeClass}`;
+      badge.textContent = grp.label;
+
+      const meta = document.createElement('span');
+      meta.className = 'ls-stat-meta';
+      meta.textContent = `${grp.list.length} сд. (${grp.pct}%) · Winrate ${wr}%`;
+
+      left.appendChild(badge);
+      left.appendChild(meta);
+
+      const pnlEl = document.createElement('span');
+      pnlEl.className = 'ls-stat-pnl';
+      if (pnl > 0) pnlEl.classList.add('profit');
+      else if (pnl < 0) pnlEl.classList.add('loss');
+      pnlEl.textContent = formatResult(pnl);
+
+      card.appendChild(left);
+      card.appendChild(pnlEl);
+      els.anLongShortBody.appendChild(card);
+    }
+  }
+
+  function renderTickersPanel(flatDeals) {
+    const map = new Map();
+
+    for (const { deal } of flatDeals) {
+      if (deal.kind !== 'ticker') continue;
+      const key = deal.ticker;
+      if (!map.has(key)) {
+        map.set(key, { ticker: key, count: 0, wins: 0, pnl: 0 });
+      }
+      const item = map.get(key);
+      item.count += 1;
+      if (deal.pnl > 0) item.wins += 1;
+      item.pnl = roundMoney(item.pnl + deal.pnl);
+    }
+
+    const rows = Array.from(map.values()).sort((a, b) => b.pnl - a.pnl);
+    els.anTickersCount.textContent = String(rows.length);
+    els.anTickersBody.innerHTML = '';
+
+    if (rows.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'deals-empty';
+      empty.textContent = 'Нет сделок с указанным тикером за этот период.';
+      els.anTickersBody.appendChild(empty);
+      return;
+    }
+
+    const maxAbsPnl = Math.max(...rows.map((r) => Math.abs(r.pnl)), 1);
+    const fragment = document.createDocumentFragment();
+
+    for (const item of rows) {
+      const wr = Math.round((item.wins / item.count) * 100);
+      const widthPct = Math.max(4, Math.round((Math.abs(item.pnl) / maxAbsPnl) * 100));
+
+      const row = document.createElement('div');
+      row.className = 'ticker-stat-row';
+
+      const top = document.createElement('div');
+      top.className = 'ticker-stat-top';
+
+      const info = document.createElement('div');
+      info.className = 'ticker-stat-info';
+
+      const name = document.createElement('span');
+      name.className = 'ticker-stat-name';
+      name.textContent = item.ticker;
+
+      const meta = document.createElement('span');
+      meta.className = 'ticker-stat-meta';
+      meta.textContent = `${formatTrades(item.count)} · WR ${wr}%`;
+
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      const pnlEl = document.createElement('span');
+      pnlEl.className = 'ticker-stat-pnl';
+      if (item.pnl > 0) pnlEl.classList.add('profit');
+      else if (item.pnl < 0) pnlEl.classList.add('loss');
+      pnlEl.textContent = formatResult(item.pnl);
+
+      top.appendChild(info);
+      top.appendChild(pnlEl);
+
+      const track = document.createElement('div');
+      track.className = 'ticker-bar-track';
+
+      const fill = document.createElement('div');
+      fill.className = `ticker-bar-fill ${item.pnl >= 0 ? 'profit' : 'loss'}`;
+      fill.style.width = `${item.pnl === 0 ? 0 : widthPct}%`;
+      track.appendChild(fill);
+
+      row.appendChild(top);
+      row.appendChild(track);
+      fragment.appendChild(row);
+    }
+
+    els.anTickersBody.appendChild(fragment);
+  }
+
   function renderAll() {
+    renderDepositControls();
     renderSummary();
     renderCalendar();
     renderMiniCalendar();
     renderEquityChart();
+    renderAllTradesTab();
+    renderAnalyticsTab();
   }
 
   els.prevMonthBtn.addEventListener('click', () => shiftMonth(-1));
   els.nextMonthBtn.addEventListener('click', () => shiftMonth(1));
   els.todayBtn.addEventListener('click', goToToday);
   els.monthLabelBtn.addEventListener('click', toggleMiniCalendar);
+
+  els.tabCalendarBtn.addEventListener('click', () => setActiveView('calendar'));
+  els.tabTradesBtn.addEventListener('click', () => setActiveView('trades'));
+  els.tabAnalyticsBtn.addEventListener('click', () => setActiveView('analytics'));
+
+  els.depositBtn.addEventListener('click', openDepositModal);
+  els.depositCloseBtn.addEventListener('click', closeDepositModal);
+  els.depositCancelBtn.addEventListener('click', closeDepositModal);
+  els.depositClearBtn.addEventListener('click', handleDepositClear);
+  els.depositForm.addEventListener('submit', handleDepositSubmit);
+  els.depositModalBackdrop.addEventListener('click', (event) => {
+    if (event.target === els.depositModalBackdrop) {
+      closeDepositModal();
+    }
+  });
+
+  els.unitUsdBtn.addEventListener('click', () => {
+    state.displayUnit = 'usd';
+    saveDisplayUnit('usd');
+    renderAll();
+  });
+
+  els.unitPctBtn.addEventListener('click', () => {
+    if (state.startingDeposit <= 0) return;
+    state.displayUnit = 'percent';
+    saveDisplayUnit('percent');
+    renderAll();
+  });
+
+  els.equityPeriodBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.equityPeriod = btn.dataset.equityPeriod;
+      renderEquityChart();
+    });
+  });
+
+  els.analyticsPeriodBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.analyticsPeriod = btn.dataset.analyticsPeriod;
+      renderAnalyticsTab();
+    });
+  });
+
+  els.tradesSearchInput.addEventListener('input', renderAllTradesTab);
+  els.tradesPeriodFilter.addEventListener('change', renderAllTradesTab);
+  els.tradesDirFilter.addEventListener('change', renderAllTradesTab);
+  els.tradesResultFilter.addEventListener('change', renderAllTradesTab);
+  els.tradesResetFiltersBtn.addEventListener('click', () => {
+    els.tradesSearchInput.value = '';
+    els.tradesPeriodFilter.value = 'all';
+    els.tradesDirFilter.value = 'all';
+    els.tradesResultFilter.value = 'all';
+    renderAllTradesTab();
+  });
+
+  function setTradeModalDirection(direction) {
+    if (!state.tradeModal) return;
+    state.tradeModal.direction = direction === 'short' ? 'short' : 'long';
+    els.tmDirLongBtn.classList.toggle('active', state.tradeModal.direction === 'long');
+    els.tmDirShortBtn.classList.toggle('active', state.tradeModal.direction === 'short');
+  }
+
+  function openTradeModal(dateKey, dealId) {
+    const deal = getDayDeals(dateKey).find((item) => item.id === dealId);
+    if (!deal) return;
+
+    const kind = deal.kind === 'pnl' ? 'pnl' : 'ticker';
+    const direction = deal.direction === 'short' ? 'short' : 'long';
+    state.tradeModal = { dateKey, dealId, kind, direction };
+
+    els.tradeModalKicker.textContent = `Сделка · ${formatDateHeading(dateKey)}`;
+    els.tradeModalTitle.textContent =
+      kind === 'pnl'
+        ? `PnL · ${formatTrades(deal.trades)} · ${direction === 'short' ? 'Short' : 'Long'}`
+        : `${deal.ticker} · ${direction === 'short' ? 'Short' : 'Long'}`;
+
+    const isTicker = kind === 'ticker';
+    els.tmTickerGroup.classList.toggle('hidden', !isTicker);
+    els.tmTradesGroup.classList.toggle('hidden', isTicker);
+    els.tmTickerInput.required = isTicker;
+    els.tmTradesInput.required = !isTicker;
+
+    if (isTicker) {
+      els.tmTickerInput.value = deal.ticker;
+    } else {
+      els.tmTradesInput.value = String(deal.trades || 1);
+    }
+
+    setTradeModalDirection(direction);
+    els.tmPnlInput.value = String(deal.pnl);
+    els.tmNoteInput.value = deal.note || '';
+    updateSignPillsFor(els.tmPnlInput, els.tmSignPlusBtn, els.tmSignMinusBtn);
+
+    els.tradeModalBackdrop.classList.remove('hidden');
+    requestAnimationFrame(() => (isTicker ? els.tmTickerInput : els.tmPnlInput).focus());
+  }
+
+  function closeTradeModal() {
+    state.tradeModal = null;
+    els.tradeModalBackdrop.classList.add('hidden');
+  }
+
+  function handleTradeModalSave(event) {
+    event.preventDefault();
+    if (!state.tradeModal) return;
+
+    const { dateKey, dealId, kind, direction } = state.tradeModal;
+    const pnl = parsePnlInput(els.tmPnlInput.value);
+    const note = els.tmNoteInput.value.trim();
+
+    if (kind === 'ticker') {
+      const ticker = els.tmTickerInput.value.trim().toUpperCase();
+      if (!ticker) {
+        els.tmTickerInput.focus();
+        return;
+      }
+    }
+
+    if (Number.isNaN(pnl)) {
+      els.tmPnlInput.focus();
+      return;
+    }
+
+    const tradesCount = kind === 'pnl' ? Number.parseInt(els.tmTradesInput.value, 10) : 1;
+    if (kind === 'pnl' && (!Number.isInteger(tradesCount) || tradesCount < 1)) {
+      els.tmTradesInput.focus();
+      return;
+    }
+
+    const currentDeals = [...getDayDeals(dateKey)];
+    const idx = currentDeals.findIndex((item) => item.id === dealId);
+    if (idx === -1) {
+      closeTradeModal();
+      return;
+    }
+
+    const cleanPnl = roundMoney(pnl);
+    currentDeals[idx] =
+      kind === 'pnl'
+        ? { id: dealId, kind: 'pnl', direction, pnl: cleanPnl, trades: tradesCount, note }
+        : {
+            id: dealId,
+            kind: 'ticker',
+            ticker: els.tmTickerInput.value.trim().toUpperCase(),
+            direction,
+            pnl: cleanPnl,
+            trades: 1,
+            note,
+          };
+
+    closeTradeModal();
+    persistDayDeals(dateKey, currentDeals);
+    showToast('Сделка обновлена');
+  }
+
+  function handleTradeModalDelete() {
+    if (!state.tradeModal) return;
+    const { dateKey, dealId } = state.tradeModal;
+    const nextDeals = getDayDeals(dateKey).filter((item) => item.id !== dealId);
+    closeTradeModal();
+    persistDayDeals(dateKey, nextDeals);
+    showToast('Сделка удалена');
+  }
+
+  els.allTradesList.addEventListener('click', (event) => {
+    const openBtn = event.target.closest('[data-open-date][data-open-deal-id]');
+    if (!openBtn) return;
+    const dateKey = openBtn.dataset.openDate;
+    const dealId = openBtn.dataset.openDealId;
+    openTradeModal(dateKey, dealId);
+  });
+
+  els.tradeModalCloseBtn.addEventListener('click', closeTradeModal);
+  els.tmCancelBtn.addEventListener('click', closeTradeModal);
+  els.tradeModalForm.addEventListener('submit', handleTradeModalSave);
+  els.tmDeleteBtn.addEventListener('click', handleTradeModalDelete);
+  els.tmOpenDayBtn.addEventListener('click', () => {
+    if (!state.tradeModal) return;
+    const { dateKey } = state.tradeModal;
+    const [year, month] = dateKey.split('-').map(Number);
+    state.viewYear = year;
+    state.viewMonth = month - 1;
+    closeTradeModal();
+    renderAll();
+    openModal(dateKey);
+  });
+  els.tmDirLongBtn.addEventListener('click', () => setTradeModalDirection('long'));
+  els.tmDirShortBtn.addEventListener('click', () => setTradeModalDirection('short'));
+  els.tmPnlInput.addEventListener('input', () =>
+    updateSignPillsFor(els.tmPnlInput, els.tmSignPlusBtn, els.tmSignMinusBtn)
+  );
+  els.tmSignPlusBtn.addEventListener('click', () =>
+    applySignFor(els.tmPnlInput, els.tmSignPlusBtn, els.tmSignMinusBtn, 1)
+  );
+  els.tmSignMinusBtn.addEventListener('click', () =>
+    applySignFor(els.tmPnlInput, els.tmSignPlusBtn, els.tmSignMinusBtn, -1)
+  );
+  els.tradeModalBackdrop.addEventListener('click', (event) => {
+    if (event.target === els.tradeModalBackdrop) {
+      closeTradeModal();
+    }
+  });
 
   els.exportBtn.addEventListener('click', exportBackup);
   els.importBtn.addEventListener('click', () => els.importFileInput.click());
@@ -1487,7 +2492,11 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    if (!els.modalBackdrop.classList.contains('hidden')) {
+    if (!els.tradeModalBackdrop.classList.contains('hidden')) {
+      closeTradeModal();
+    } else if (!els.depositModalBackdrop.classList.contains('hidden')) {
+      closeDepositModal();
+    } else if (!els.modalBackdrop.classList.contains('hidden')) {
       closeModal();
     } else if (state.miniCalOpen) {
       closeMiniCalendar();
