@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PnL Календарь трейдера</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M4 17L9.5 11.5L13.5 14.5L20 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 7H20V11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>PnL Календарь</h1>
+          <span class="brand-subtitle">Дневник доходности трейдера</span>
+        </div>
+      </div>
+
+      <nav class="month-nav" aria-label="Переключение месяца">
+        <button id="prev-month-btn" class="icon-btn" type="button" title="Предыдущий месяц" aria-label="Предыдущий месяц">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button
+          id="current-month-btn"
+          class="month-label-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="mini-calendar-popover"
+          title="Открыть мини-календарь"
+        >
+          <span id="current-month-label" class="month-label" aria-live="polite">Декабрь 2026</span>
+          <svg class="month-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button id="next-month-btn" class="icon-btn" type="button" title="Следующий месяц" aria-label="Следующий месяц">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button id="today-btn" class="today-btn" type="button">Сегодня</button>
+
+        <div id="mini-calendar-popover" class="mini-cal-popover hidden" role="dialog" aria-label="Выбор даты или месяца">
+          <div class="mini-cal-header">
+            <button id="mini-prev-btn" class="icon-btn mini-icon-btn" type="button" aria-label="Назад">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button id="mini-mode-btn" class="mini-mode-btn" type="button" title="Переключить режим (дни / месяцы)">
+              <span id="mini-cal-title">Декабрь 2026</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button id="mini-next-btn" class="icon-btn mini-icon-btn" type="button" aria-label="Вперёд">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+
+          <div id="mini-days-view" class="mini-days-view">
+            <div class="mini-weekdays" aria-hidden="true">
+              <span>Пн</span>
+              <span>Вт</span>
+              <span>Ср</span>
+              <span>Чт</span>
+              <span>Пт</span>
+              <span>Сб</span>
+              <span>Вс</span>
+            </div>
+            <div id="mini-days-grid" class="mini-days-grid"></div>
+          </div>
+
+          <div id="mini-months-view" class="mini-months-view hidden">
+            <div id="mini-months-grid" class="mini-months-grid"></div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <section class="summary-grid" aria-label="Итоги за месяц">
+      <article class="summary-card">
+        <span class="summary-label">Общий PnL</span>
+        <strong id="summary-total-pnl" class="summary-value neutral">$0.00</strong>
+        <span id="summary-pnl-hint" class="summary-sub">Нет данных за месяц</span>
+      </article>
+
+      <article class="summary-card">
+        <span class="summary-label">Winrate</span>
+        <strong id="summary-winrate" class="summary-value">0%</strong>
+        <span id="summary-winrate-hint" class="summary-sub">0 прибыльных из 0 дн.</span>
+      </article>
+
+      <article class="summary-card">
+        <span class="summary-label">Торговые дни</span>
+        <strong id="summary-trading-days" class="summary-value">0</strong>
+        <span id="summary-trades-hint" class="summary-sub">0 сделок за месяц</span>
+      </article>
+    </section>
+
+    <main class="calendar-panel">
+      <div class="weekdays-row" aria-hidden="true">
+        <div>Пн</div>
+        <div>Вт</div>
+        <div>Ср</div>
+        <div>Чт</div>
+        <div>Пт</div>
+        <div>Сб</div>
+        <div>Вс</div>
+        <div class="week-summary-header">Итог недели</div>
+      </div>
+
+      <div id="calendar-grid" class="calendar-grid" role="grid" aria-label="Календарь торговых дней"></div>
+    </main>
+
+    <section class="equity-panel" aria-label="График роста депозита (Equity Curve)">
+      <div class="equity-header">
+        <div>
+          <h2 class="equity-title">Кривая доходности (Equity Curve)</h2>
+          <p class="equity-subtitle">Кумулятивный PnL по торговым дням за выбранный месяц</p>
+        </div>
+        <div class="equity-meta">
+          <div class="equity-stat">
+            <span class="equity-stat-label">Пик</span>
+            <strong id="equity-peak" class="equity-stat-value">$0</strong>
+          </div>
+          <div class="equity-stat">
+            <span class="equity-stat-label">Макс. просадка</span>
+            <strong id="equity-drawdown" class="equity-stat-value">$0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="equity-chart-wrap">
+        <canvas id="equity-chart" aria-label="Линейный график кумулятивного PnL"></canvas>
+        <div id="equity-empty" class="equity-empty hidden">
+          Добавьте сделки в этом месяце, чтобы построить график Equity Curve
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="day-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-date-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">Торговый день</span>
+          <h2 id="modal-date-title">14 декабря 2026</h2>
+        </div>
+        <button id="modal-close-btn" class="icon-btn" type="button" aria-label="Закрыть окно">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="day-summary-strip" aria-live="polite">
+        <div class="day-summary-item">
+          <span class="day-summary-label">Итог за день</span>
+          <strong id="modal-day-pnl" class="day-summary-pnl neutral">$0</strong>
+        </div>
+        <div class="day-summary-divider" aria-hidden="true"></div>
+        <div class="day-summary-item">
+          <span class="day-summary-label">Сделок</span>
+          <strong id="modal-day-trades" class="day-summary-trades">0</strong>
+        </div>
+      </div>
+
+      <div class="modal-scroll-body">
+        <form id="deal-form" class="deal-form">
+          <div class="entry-mode-tabs" role="tablist" aria-label="Способ добавления">
+            <button id="mode-ticker-btn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-mode="ticker">
+              По тикеру
+            </button>
+            <button id="mode-pnl-btn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-mode="pnl">
+              Только PnL
+            </button>
+          </div>
+
+          <div id="ticker-fields-row" class="deal-form-row">
+            <div class="field-group">
+              <label for="ticker-input">Тикер</label>
+              <input
+                id="ticker-input"
+                name="ticker"
+                type="text"
+                maxlength="24"
+                placeholder="BTCUSDT, AAPL..."
+                autocomplete="off"
+                required
+              />
+            </div>
+
+            <div class="field-group">
+              <span class="field-caption">Направление</span>
+              <div class="direction-toggle" role="group" aria-label="Направление сделки">
+                <button id="dir-long-btn" class="dir-btn long active" type="button" data-direction="long">Long</button>
+                <button id="dir-short-btn" class="dir-btn short" type="button" data-direction="short">Short</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="pnl-input">Прибыль / убыток ($)</label>
+              <div class="sign-pills" role="group" aria-label="Знак результата">
+                <button type="button" id="sign-plus-btn" class="sign-pill profit">+ Профит</button>
+                <button type="button" id="sign-minus-btn" class="sign-pill loss">− Убыток</button>
+              </div>
+            </div>
+            <div class="input-with-prefix">
+              <span class="input-prefix">$</span>
+              <input
+                id="pnl-input"
+                name="pnl"
+                type="text"
+                inputmode="decimal"
+                placeholder="Например: 250 или -120"
+                autocomplete="off"
+                required
+              />
+            </div>
+          </div>
+
+          <div id="pnl-trades-group" class="field-group hidden">
+            <label for="trades-count-input">Количество сделок</label>
+            <input
+              id="trades-count-input"
+              name="tradesCount"
+              type="number"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              value="1"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="note-input">Заметка к сделке</label>
+            <input
+              id="note-input"
+              name="note"
+              type="text"
+              maxlength="160"
+              placeholder="Сетап, точка входа или комментарий..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="deal-form-actions">
+            <button id="cancel-edit-btn" class="btn btn-ghost hidden" type="button">Отменить правку</button>
+            <button id="submit-deal-btn" class="btn btn-primary" type="submit">+ Добавить сделку</button>
+          </div>
+        </form>
+
+        <section class="deals-section" aria-label="Список сделок за день">
+          <div class="deals-section-header">
+            <span>Список сделок</span>
+            <span id="deals-count-badge" class="deals-count-badge">0</span>
+          </div>
+          <div id="deals-list" class="deals-list"></div>
+        </section>
+      </div>
+
+      <div class="modal-actions">
+        <button id="delete-day-btn" class="btn btn-danger hidden" type="button">Очистить день</button>
+        <div class="modal-actions-right">
+          <button id="done-modal-btn" class="btn btn-ghost" type="button">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
